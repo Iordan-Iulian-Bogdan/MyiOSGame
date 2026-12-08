@@ -17,6 +17,8 @@ namespace Ricoseu
         [Tooltip("Emissive URP Lit; recolored per-renderer through _EmissionColor.")]
         public Material droneEyeMaterial;
         public Material coverMaterial;
+        [Tooltip("Brushed metal for deflector panels that stand in for undetected walls.")]
+        public Material deflectorMaterial;
         [Tooltip("Depth-only material: hides virtual objects behind real furniture.")]
         public Material occlusionMaterial;
 

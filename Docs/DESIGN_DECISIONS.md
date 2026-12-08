@@ -32,6 +32,16 @@ Newest first. When this file and the PDF disagree, this file wins.
 ### Scoring
 - The ricochet bonus rewards **more** bounces: +50 per extra ricochet (as in the PDF).
 
+### Walls behind hiding drones (deflector panels)
+- A drone hidden low behind cover can only be hit by a shot banked off something behind or
+  above it (a floor bounce that clears the cover passes over the drone). Real rooms always
+  have walls, so walls are the intended backstop.
+- If no wall was detected behind a hiding drone (within 2.5 m), the game places a
+  **deflector panel** there: a free-standing metal plate (1.4 x 1.8 m) with thin cyan edges
+  that bullets bank off like a wall. It is not cover; drones never hide behind it.
+- Panels are placed 0.55 m behind the drone's hiding spot and follow it if the player walks
+  around. Verified in simulation: every hidden drone in waves 1-3 was reachable.
+
 ### Cover in every room
 - The game **always** adds artificial structures (crates, barriers, pillars in the
   military-industrial style) on the detected floor, in addition to any real furniture,

@@ -34,6 +34,7 @@ namespace Ricoseu.EditorTools
             var bodyMaterial = Lit("Drone_Body", new Color(0.8f, 0.84f, 0.88f), 0.85f, 0.82f);
             var eyeMaterial = Emissive("Drone_Eye", new Color(1f, 0.68f, 0.12f));
             var coverMaterial = Lit("Cover_Gunmetal", new Color(0.2f, 0.22f, 0.24f), 0.6f, 0.45f);
+            var deflectorMaterial = Lit("Deflector_Plate", new Color(0.55f, 0.62f, 0.68f), 0.9f, 0.7f);
             var occlusion = AssetDatabase.LoadAssetAtPath<Material>(OcclusionMaterial);
             if (occlusion == null) log.AppendLine("WARNING: template occlusion material not found");
 
@@ -66,6 +67,7 @@ namespace Ricoseu.EditorTools
             fx.droneBodyMaterial = bodyMaterial;
             fx.droneEyeMaterial = eyeMaterial;
             fx.coverMaterial = coverMaterial;
+            fx.deflectorMaterial = deflectorMaterial;
             fx.occlusionMaterial = occlusion;
 
             var coverObject = new GameObject("Cover");

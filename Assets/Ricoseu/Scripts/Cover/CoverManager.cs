@@ -28,6 +28,12 @@ namespace Ricoseu
         public float placementHalfAngle = 75f;
         public float minSpacing = 1.0f;
 
+        [Header("Walls behind hiding drones")]
+        [Tooltip("A detected wall farther than this behind a hiding drone doesn't count.")]
+        public float maxBackstopDistance = 2.5f;
+        [Tooltip("How far behind the drone's hiding spot a deflector panel is placed.")]
+        public float backstopDistance = 0.55f;
+
         static readonly Vector3[] ArtificialSizes =
         {
             new(0.55f, 0.55f, 0.55f), // crate
@@ -42,6 +48,7 @@ namespace Ricoseu
         public readonly List<CoverPiece> Covers = new();
 
         BoxCollider floorSlab;
+        readonly Dictionary<CoverPiece, DeflectorPanel> deflectors = new();
         readonly Dictionary<TrackableId, CoverPiece> furniture = new();
         readonly HashSet<TrackableId> seen = new();
         readonly List<TrackableId> stale = new();
@@ -100,6 +107,11 @@ namespace Ricoseu
                 if (!seen.Contains(id)) stale.Add(id);
             foreach (var id in stale)
             {
+                if (deflectors.TryGetValue(furniture[id], out var panel))
+                {
+                    if (panel != null) Destroy(panel.gameObject);
+                    deflectors.Remove(furniture[id]);
+                }
                 Covers.Remove(furniture[id]);
                 Destroy(furniture[id].gameObject);
                 furniture.Remove(id);
@@ -183,6 +195,15 @@ namespace Ricoseu
                 reflectors.Add((c + t.forward * half.z, t.forward));
                 reflectors.Add((c - t.forward * half.z, -t.forward));
             }
+
+            foreach (var panel in deflectors.Values)
+            {
+                if (panel == null) continue;
+                var t = panel.transform;
+                var offset = t.forward * (DeflectorPanel.Thickness * 0.5f);
+                reflectors.Add((t.position + offset, t.forward));
+                reflectors.Add((t.position - offset, -t.forward));
+            }
         }
 
         CoverPiece CreatePiece(string name, Material material, bool artificial)
@@ -222,6 +243,68 @@ namespace Ricoseu
                     inside = !inside;
             }
             return inside;
+        }
+
+        /// <summary>
+        /// Makes sure there is a wall behind a hiding drone, so a shot banked off it can reach the
+        /// drone from above its cover. Real rooms always have walls; if none was detected in that
+        /// direction, a deflector panel stands in for it (Docs/DESIGN_DECISIONS.md).
+        /// </summary>
+        public void EnsureBackstop(CoverPiece cover, Vector3 hidePoint, Vector3 eye)
+        {
+            if (cover == null || !HasFloor) return;
+            var away = hidePoint - eye;
+            away.y = 0f;
+            if (away.sqrMagnitude < 1e-4f) return;
+            away.Normalize();
+            if (HasBackstop(cover, hidePoint, away)) return;
+
+            if (!deflectors.TryGetValue(cover, out var panel) || panel == null)
+            {
+                panel = CreateDeflector();
+                deflectors[cover] = panel;
+            }
+            var position = hidePoint + away * backstopDistance;
+            position.y = FloorY + DeflectorPanel.Height * 0.5f;
+            panel.transform.SetPositionAndRotation(position, Quaternion.LookRotation(-away));
+        }
+
+        bool HasBackstop(CoverPiece cover, Vector3 hidePoint, Vector3 away)
+        {
+            foreach (var lift in new[] { 0.3f, 0.7f })
+            {
+                var origin = new Vector3(hidePoint.x, cover.TopY + lift, hidePoint.z);
+                if (!Physics.Raycast(origin, away, out var hit, maxBackstopDistance, RicochetTracer.SurfaceMask,
+                        QueryTriggerInteraction.Ignore)) continue;
+                if (hit.collider.GetComponentInParent<DeflectorPanel>() != null) return true;
+                var plane = hit.collider.GetComponentInParent<ARPlane>();
+                if (plane != null && plane.alignment == PlaneAlignment.Vertical) return true;
+            }
+            return false;
+        }
+
+        DeflectorPanel CreateDeflector()
+        {
+            var lib = FxLibrary.Instance;
+            var go = new GameObject("Deflector Panel");
+            go.transform.SetParent(transform, false);
+            var box = go.AddComponent<BoxCollider>();
+            box.size = new Vector3(DeflectorPanel.Width, DeflectorPanel.Height, DeflectorPanel.Thickness);
+            var panel = go.AddComponent<DeflectorPanel>();
+
+            var plate = Fx.VisualPrimitive(PrimitiveType.Cube, "Plate", go.transform, lib.deflectorMaterial);
+            plate.transform.localScale = box.size;
+            plate.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+
+            // Thin cyan edges mark it as an AR element, per the art direction.
+            foreach (var y in new[] { 0.5f, -0.5f })
+            {
+                var edge = Fx.VisualPrimitive(PrimitiveType.Cube, "Edge", go.transform, lib.lineMaterial);
+                edge.transform.localPosition = new Vector3(0f, y * DeflectorPanel.Height, 0f);
+                edge.transform.localScale = new Vector3(DeflectorPanel.Width, 0.015f, DeflectorPanel.Thickness + 0.01f);
+                Fx.SetColor(edge.GetComponent<Renderer>(), Fx.BaseColorId, RicoseuColors.Player);
+            }
+            return panel;
         }
 
         /// <summary>

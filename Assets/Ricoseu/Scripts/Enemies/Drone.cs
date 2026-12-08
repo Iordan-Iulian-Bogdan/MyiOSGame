@@ -94,6 +94,7 @@ namespace Ricoseu
                         repositionTimer = 1f;
                         hidePoint = cover.GetHidePoint(Player.position, radius, lateralOffset);
                         moveTarget = hidePoint;
+                        Game.Covers.EnsureBackstop(cover, hidePoint, Player.position);
                     }
                     if (stateTimer <= 0f && arrived)
                     {
