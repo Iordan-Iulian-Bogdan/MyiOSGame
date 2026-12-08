@@ -1,0 +1,88 @@
+# Compiles the Xcode project that Unity exported on Windows into an UNSIGNED .ipa on a
+# GitHub-hosted Mac. Sign and install it on your iPhone with Sideloadly and a free Apple ID.
+# Started by tools/ios-cloud-build.ps1; see Docs/IOS_SIDELOAD.md.
+name: iOS unsigned build
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Release tag that holds xcode-project.zip
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download the exported Xcode project
+        run: |
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern xcode-project.zip
+          unzip -q xcode-project.zip -d xcode
+          rm xcode-project.zip
+
+      - name: Restore executable permissions lost on Windows
+        run: |
+          cd xcode
+          find . -name "*.sh" -exec chmod +x {} +
+          [ -f MapFileParser ] && chmod +x MapFileParser || true
+          # IL2CPP tool binaries shipped inside the project, if any.
+          [ -d Il2CppOutputProject/IL2CPP/build ] && chmod -R +x Il2CppOutputProject/IL2CPP/build || true
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          sw_vers
+
+      - name: Build (no code signing)
+        run: |
+          cd xcode
+          xcodebuild \
+            -project Unity-iPhone.xcodeproj \
+            -scheme Unity-iPhone \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || {
+              grep -E "error:|\*\* BUILD FAILED" "$RUNNER_TEMP/xcodebuild.log" | head -n 60
+              tail -n 80 "$RUNNER_TEMP/xcodebuild.log"
+              exit 1
+            }
+          tail -n 5 "$RUNNER_TEMP/xcodebuild.log"
+
+      - name: Package unsigned .ipa
+        run: |
+          APP=$(find "$RUNNER_TEMP/dd/Build/Products/Release-iphoneos" -maxdepth 1 -name "*.app" | head -n 1)
+          if [ -z "$APP" ]; then echo "No .app produced"; exit 1; fi
+          echo "Packaging $APP"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry Ricoseu-unsigned.ipa Payload
+          ls -lh Ricoseu-unsigned.ipa
+
+      - name: Upload .ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-unsigned-ipa
+          path: Ricoseu-unsigned.ipa
+          retention-days: 7
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log
+          path: ${{ runner.temp }}/xcodebuild.log
+          if-no-files-found: ignore
+          retention-days: 7
