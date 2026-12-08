@@ -20,8 +20,10 @@ Newest first. When this file and the PDF disagree, this file wins.
   (no direct line of sight to the player) when the shot was fired.
 - Direct hits do zero damage but must give clear "deflected" feedback (sparks, ping,
   shield shimmer) so they don't read as a bug.
-- **Open question:** a drone that is exposed (peeking / firing) is currently immune.
-  Confirm this is intended, or decide what exposed drones take.
+- **Exposed drones are immune.** While a drone is out of cover (peeking, telegraphing,
+  firing) nothing damages it, bounced shots included. Exposure is purely a threat to
+  dodge; the player's window to deal damage is while the drone is hidden. Hits on an
+  exposed drone get the same "deflected" feedback as direct hits.
 
 ### Shield drone
 - Projects a shield onto one detected plane. Bounces off a shielded plane do not count
